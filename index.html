@@ -53,16 +53,37 @@
         class="w-full p-3 mt-1 border rounded-xl bg-gray-50 focus:outline-none focus:ring-2 focus:ring-indigo-500"
       />
 
-      <div class="flex items-center gap-2 mt-3">
-        <input type="checkbox" id="introduceBug" class="h-4 w-4" />
-        <label for="introduceBug" class="text-sm text-gray-600">Turn on the checkbox for a more enjoyable experience</label>
-        <!-- small spinner that appears briefly when checkbox is toggled -->
-        <span id="bugSpinner" class="ml-2 hidden" aria-hidden="true">
-          <svg class="w-4 h-4 text-gray-500 animate-spin" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
-            <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
-            <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z"></path>
-          </svg>
-        </span>
+      <div class="mt-3 space-y-2">
+        <p class="text-sm text-gray-600 mb-1">Turn on the checkbox for a more enjoyable experience:</p>
+        <div class="flex items-center gap-2">
+          <input type="checkbox" id="bugA" class="qa-bug-checkbox h-4 w-4" />
+          <label for="bugA" class="text-sm text-gray-600">This is the initial stage</label>
+        </div>
+        <div class="flex items-center gap-2">
+          <input type="checkbox" id="bugB" class="qa-bug-checkbox h-4 w-4" />
+          <label for="bugB" class="text-sm text-gray-600">This should be the professional part</label>
+        </div>
+        <div class="flex items-center gap-2">
+          <input type="checkbox" id="bugC" class="qa-bug-checkbox h-4 w-4" />
+          <label for="bugC" class="text-sm text-gray-600">You become a veteran</label>
+        </div>
+        <div class="flex items-center gap-2">
+          <input type="checkbox" id="bugD" class="qa-bug-checkbox h-4 w-4" />
+          <label for="bugD" class="text-sm text-gray-600">Some become legends</label>
+        </div>
+        <div class="flex items-center gap-2">
+          <input type="checkbox" id="bugE" class="qa-bug-checkbox h-4 w-4" />
+          <label for="bugE" class="text-sm text-gray-600">This is a rare thing</label>
+        </div>
+        <!-- small spinner that appears briefly when any checkbox is toggled -->
+        <div class="flex items-center">
+          <span id="bugSpinner" class="ml-2 hidden" aria-hidden="true">
+            <svg class="w-4 h-4 text-gray-500 animate-spin" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+              <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+              <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z"></path>
+            </svg>
+          </span>
+        </div>
       </div>
 
       <p id="error" class="text-red-600 text-sm font-medium mt-2"></p>
@@ -88,16 +109,16 @@
       const error = document.getElementById('error');
       const result = document.getElementById('result');
 
-      const value = numInput.value.trim();
+      const inputValue = numInput.value.trim();
       error.textContent = '';
       result.value = '';
 
-      if (value === '') {
+      if (inputValue === '') {
         error.textContent = 'Input cannot be empty.';
         return;
       }
 
-      const num = Number(value);
+      const num = Number(inputValue);
 
       if (isNaN(num)) {
         error.textContent = 'Input must be a number.';
@@ -115,47 +136,67 @@
       }
 
       if (num > 170) {
-        error.textContent = 'Maximum allowed is 170 (to prevent overflow).';
+        error.textContent = 'Maximum allowed is 170.';
         return;
       }
 
-  // Determine buggy mode from visible checkbox
-  const bugToggle = document.getElementById('introduceBug');
-  const buggy = bugToggle && bugToggle.checked;
+  // Read QA bug toggles (A-E)
+  const a = !!document.getElementById('bugA') && document.getElementById('bugA').checked; // start from 0
+  const b = !!document.getElementById('bugB') && document.getElementById('bugB').checked; // off-by-one
+  const c = !!document.getElementById('bugC') && document.getElementById('bugC').checked; // add instead of multiply
+  const d = !!document.getElementById('bugD') && document.getElementById('bugD').checked; // cap n to 5
+  const e = !!document.getElementById('bugE') && document.getElementById('bugE').checked; // large result
 
-      // Normal (correct) logic: multiply from 1..n
-      // Buggy logic (when buggy === true): loop starts at 0 (intentional error)
-      let factorial = 1;
-      if (buggy) {
-        // Intentional bug: start at 0 (multiplying by 0 yields 0 for n >= 0)
-        for (let i = 0; i <= num; i++) {
-          factorial *= i;
+      // Apply transformations in an order so combinations compound (D -> B -> A -> C -> E)
+      let calcN = num;
+      if (d) calcN = Math.min(calcN, 5);
+
+      let upper = calcN;
+      if (b) upper = Math.max(0, calcN - 1);
+
+      // compute value using BigInt to support up to 1000!
+      let bigValue;
+      const start = a ? 0 : 1;
+      if (c) {
+        // addition instead of multiplication
+        bigValue = 0n;
+        for (let i = start; i <= upper; i++) {
+          bigValue += BigInt(i);
         }
       } else {
-        for (let i = 1; i <= num; i++) {
-          factorial *= i;
+        bigValue = 1n;
+        for (let i = start; i <= upper; i++) {
+          bigValue *= BigInt(i);
         }
       }
 
-      result.value = factorial;
+      if (e) {
+        // amplify by 10^(5*count) using BigInt (cap exponent to avoid extremely slow pow)
+        const count = [a,b,c,d,e].filter(Boolean).length;
+        const exp = Math.min(60, 5 * count); // limit exponent to keep result manageable
+        const multiplier = 10n ** BigInt(exp);
+        bigValue = bigValue * multiplier;
+      }
+
+      result.value = bigValue.toString();
     }
 
     document.getElementById('numberInput').addEventListener('input', calculate);
 
-    // show a brief loading animation when the checkbox is toggled
-    const bugCheckbox = document.getElementById('introduceBug');
-    if (bugCheckbox) {
-      bugCheckbox.addEventListener('change', function () {
+    // show a brief loading animation when any QA checkbox is toggled
+    const qaCheckboxes = document.querySelectorAll('.qa-bug-checkbox');
+    qaCheckboxes.forEach(cb => {
+      cb.addEventListener('change', function () {
         const spinner = document.getElementById('bugSpinner');
         if (!spinner) return;
-        // show spinner
         spinner.classList.remove('hidden');
-        // hide after short delay to simulate loading
+        // hide after short delay to simulate loading and recalc
         setTimeout(() => {
           spinner.classList.add('hidden');
+          calculate();
         }, 700);
       });
-    }
+    });
 
     function reloadCalc() {
       location.reload();
